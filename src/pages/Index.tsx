@@ -15,6 +15,8 @@ import {
   LineChart,
   Percent
 } from "lucide-react";
+import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, PieChart, Pie, Cell, LineChart as RechartsLineChart, Line, ResponsiveContainer } from "recharts";
 
 import {
   personalYear1 as initialPersonal,
@@ -82,7 +84,7 @@ const Index = () => {
   const [lotes, setLotes] = useState(1);
 
   // New state for Estado de Resultados calculations
-  const [margenDeGanancia, setMargenDeGanancia] = useState(0);
+  const [margenDeGanancia, setMargenDeGanancia] = useState(5);
 
   // VAN, TIR, and TRI calculations
   const [van, setVan] = useState(528849154);
@@ -1465,6 +1467,116 @@ const Index = () => {
                   <p className="text-2xl font-bold text-purple-600 dark:text-purple-400">
                     {tri.toFixed(2)} años
                   </p>
+                </div>
+              </div>
+
+              {/* Charts Section */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="bg-card p-4 rounded-lg border border-border">
+                  <h3 className="text-lg font-semibold mb-4 text-center">Distribución de Personal</h3>
+                  <ChartContainer config={{}} className="h-[300px]">
+                    <PieChart>
+                      <Pie
+                        data={[
+                          { name: 'Administrativa', value: getPersonalByArea().totalAdministrativa, fill: '#8884d8' },
+                          { name: 'Ventas', value: getPersonalByArea().totalVentas, fill: '#82ca9d' },
+                          { name: 'Producción', value: getPersonalByArea().totalProduccion, fill: '#ffc658' }
+                        ]}
+                        dataKey="value"
+                        nameKey="name"
+                        cx="50%"
+                        cy="50%"
+                        outerRadius={80}
+                        label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
+                        labelLine={false}
+                      />
+                      <ChartTooltip content={<ChartTooltipContent />} />
+                    </PieChart>
+                  </ChartContainer>
+                </div>
+
+                <div className="bg-card p-4 rounded-lg border border-border">
+                  <h3 className="text-lg font-semibold mb-4 text-center">Distribución de Equipos</h3>
+                  <ChartContainer config={{}} className="h-[300px]">
+                    <PieChart>
+                      <Pie
+                        data={[
+                          { name: 'Maquinaria', value: getEquiposByType().totalMaquinaria, fill: '#8884d8' },
+                          { name: 'Mobiliario Oficina', value: getEquiposByType().totalMobiliarioOficina, fill: '#82ca9d' },
+                          { name: 'Plan Medios', value: getEquiposByType().totalPlanMedios, fill: '#ffc658' }
+                        ]}
+                        dataKey="value"
+                        nameKey="name"
+                        cx="50%"
+                        cy="50%"
+                        outerRadius={80}
+                        label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
+                        labelLine={false}
+                      />
+                      <ChartTooltip content={<ChartTooltipContent />} />
+                    </PieChart>
+                  </ChartContainer>
+                </div>
+
+                <div className="bg-card p-4 rounded-lg border border-border">
+                  <h3 className="text-lg font-semibold mb-4 text-center">Distribución de Inversiones</h3>
+                  <div className="mb-2 text-sm text-muted-foreground">
+                    <div className="flex items-center gap-2">
+                      <div className="w-3 h-3 bg-[#8884d8] rounded"></div>
+                      <span>Fondos Propios</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <div className="w-3 h-3 bg-[#82ca9d] rounded"></div>
+                      <span>Banco</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <div className="w-3 h-3 bg-[#ffc658] rounded"></div>
+                      <span>Otras Fuentes</span>
+                    </div>
+                  </div>
+                  <ChartContainer config={{}} className="h-[250px]">
+                    <BarChart
+                      data={[
+                        { name: 'Fondos Propios', value: inversiones.reduce((sum, inv) => sum + inv.fondosPropios, 0), fill: '#8884d8' },
+                        { name: 'Banco', value: inversiones.reduce((sum, inv) => sum + inv.banco, 0), fill: '#82ca9d' },
+                        { name: 'Otras Fuentes', value: inversiones.reduce((sum, inv) => sum + inv.otrasFuentes, 0), fill: '#ffc658' }
+                      ]}
+                    >
+                      <CartesianGrid strokeDasharray="3 3" />
+                      <XAxis dataKey="name" />
+                      <YAxis />
+                      <ChartTooltip content={<ChartTooltipContent />} />
+                      <Bar dataKey="value" />
+                    </BarChart>
+                  </ChartContainer>
+                </div>
+
+                <div className="bg-card p-4 rounded-lg border border-border">
+                  <h3 className="text-lg font-semibold mb-4 text-center">Flujo de Efectivo</h3>
+                  <div className="mb-2 text-sm text-muted-foreground">
+                    <div className="flex items-center gap-2">
+                      <div className="w-3 h-0.5 bg-[#8884d8]"></div>
+                      <span>Flujo de Efectivo</span>
+                    </div>
+                  </div>
+                  <ChartContainer config={{}} className="h-[250px]">
+                    <RechartsLineChart
+                      data={[
+                        { year: 'Año 0', value: flujoEfectivoTotals.año0 },
+                        { year: 'Año 1', value: flujoEfectivoTotals.año1 },
+                        { year: 'Año 2', value: flujoEfectivoTotals.año2 },
+                        { year: 'Año 3', value: flujoEfectivoTotals.año3 },
+                        { year: 'Año 4', value: flujoEfectivoTotals.año4 },
+                        { year: 'Año 5', value: flujoEfectivoTotals.año5 }
+                      ]}
+                    >
+                      <CartesianGrid strokeDasharray="3 3" />
+                      <XAxis dataKey="year" />
+                      <YAxis />
+                      <ChartTooltip content={<ChartTooltipContent />} />
+                      <Line type="monotone" dataKey="value" stroke="#8884d8" />
+                    </RechartsLineChart>
+                  </ChartContainer>
                 </div>
               </div>
             </div>
