@@ -84,6 +84,11 @@ const Index = () => {
   // New state for Estado de Resultados calculations
   const [margenDeGanancia, setMargenDeGanancia] = useState(0);
 
+  // VAN, TIR, and TRI calculations
+  const [van, setVan] = useState(528849154);
+  const [tir, setTir] = useState(22);
+  const [tri, setTri] = useState(0);
+
   // Calculated payment per period
   const calculatePagoPorPeriodo = (capital: number, tasa: number, periodo: number) => {
     if (periodo === 0) return 0;
@@ -169,15 +174,24 @@ const Index = () => {
     const newAmortizacion = calculateAmortizacion(capital, tasa, periodo, tipoAmortizacion);
     setAmortizacion(newAmortizacion);
 
-    // Use initial Estado de Resultados data instead of calculating
-    setEstadoResultados(initialEstadoResultados);
-    setEditableEstadoResultados(initialEstadoResultados);
+    // Calculate Estado de Resultados dynamically
+    const newEstadoResultados = calculateEstadoResultados(personal, materiaPrima, depreciacion, newAmortizacion, inversiones, produccion, lotes, margenDeGanancia);
+    setEstadoResultados(newEstadoResultados);
+    setEditableEstadoResultados(newEstadoResultados);
 
-    const newFlujoEfectivo = calculateFlujoEfectivo(initialEstadoResultados, inversiones);
+    const newFlujoEfectivo = calculateFlujoEfectivo(newEstadoResultados, inversiones);
     setFlujoEfectivo(newFlujoEfectivo);
 
-    const newRazonesFinancieras = calculateRazonesFinancieras(initialEstadoResultados, newFlujoEfectivo);
+    const newRazonesFinancieras = calculateRazonesFinancieras(newEstadoResultados, newFlujoEfectivo);
     setRazonesFinancieras(newRazonesFinancieras);
+
+    // Update VAN, TIR, and TRI from razonesFinancieras
+    const vanValue = newRazonesFinancieras.find(rf => rf.razon === "VAN")?.año1 || 0;
+    const tirValue = newRazonesFinancieras.find(rf => rf.razon === "TIR")?.año1 || 0;
+    const triValue = newRazonesFinancieras.find(rf => rf.razon === "TRI")?.año1 || 0;
+    setVan(vanValue);
+    setTir(tirValue);
+    setTri(triValue);
   }, [personal, materiaPrima, depreciacion, inversiones, produccion, margenDeGanancia, lotes, capital, tasa, periodo, tipoAmortizacion]);
 
   // Recalculate derived tables when editableEstadoResultados changes
@@ -200,6 +214,14 @@ const Index = () => {
 
       const newRazonesFinancieras = calculateRazonesFinancieras(editableEstadoResultados, newFlujoEfectivo);
       setRazonesFinancieras(newRazonesFinancieras);
+
+      // Update VAN, TIR, and TRI from razonesFinancieras
+      const vanValue = newRazonesFinancieras.find(rf => rf.razon === "VAN")?.año1 || 0;
+      const tirValue = newRazonesFinancieras.find(rf => rf.razon === "TIR")?.año1 || 0;
+      const triValue = newRazonesFinancieras.find(rf => rf.razon === "TRI")?.año1 || 0;
+      setVan(vanValue);
+      setTir(tirValue);
+      setTri(triValue);
     }
   }, [editableEstadoResultados, inversiones]);
 
@@ -1304,7 +1326,7 @@ const Index = () => {
                 onEdit={() => {}}
                 onDelete={() => {}}
                 onAdd={() => {}}
-                editableRowIds={["er-2", "er-3", "er-4", "er-5", "er-6", "er-7", "er-8", "er-9", "er-10", "er-11", "er-12", "er-13", "er-14", "er-15", "er-16", "er-17", "er-18", "er-19", "er-20"]}
+                editableRowIds={["er-3"]}
                 onCellEdit={handleEstadoResultadosCellEdit}
               />
             </div>
@@ -1677,18 +1699,24 @@ const Index = () => {
                 </div>
               </div>
 
-              {/* VAN and TIR Boxes */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+              {/* VAN, TIR, and TRI Boxes */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
                 <div className="bg-white dark:bg-gray-800 p-4 rounded-lg border border-gray-200 dark:border-gray-700">
                   <h4 className="font-semibold text-green-600 dark:text-green-400 mb-2">VAN</h4>
                   <p className="text-2xl font-bold text-green-600 dark:text-green-400">
-                    {formatCurrency(528849154)}
+                    {formatCurrency(van)}
                   </p>
                 </div>
                 <div className="bg-white dark:bg-gray-800 p-4 rounded-lg border border-gray-200 dark:border-gray-700">
                   <h4 className="font-semibold text-blue-600 dark:text-blue-400 mb-2">TIR</h4>
                   <p className="text-2xl font-bold text-blue-600 dark:text-blue-400">
-                    22%
+                    {tir.toFixed(2)}%
+                  </p>
+                </div>
+                <div className="bg-white dark:bg-gray-800 p-4 rounded-lg border border-gray-200 dark:border-gray-700">
+                  <h4 className="font-semibold text-purple-600 dark:text-purple-400 mb-2">TRI</h4>
+                  <p className="text-2xl font-bold text-purple-600 dark:text-purple-400">
+                    {tri.toFixed(2)} años
                   </p>
                 </div>
               </div>

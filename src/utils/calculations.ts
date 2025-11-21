@@ -123,63 +123,74 @@ export const calculateEstadoResultados = (
   const mobiliarioOficina = inversiones.find(inv => inv.descripcion.toLowerCase().includes('mobiliario') || inv.descripcion.toLowerCase().includes('oficina'))?.inversionTotal || 0;
   const maquinasEquipos = inversiones.find(inv => inv.descripcion.toLowerCase().includes('maquinas') || inv.descripcion.toLowerCase().includes('equipos'))?.inversionTotal || 0;
 
-  // Depre.Const = terreno / 40 (constant)
-  const depreConst = Array(10).fill(terreno / 40);
+  // Depre.Maquinas = maquinasEquipos / 20 for year 0, /10 for years 1-10
+  const depreMaquinas = [];
+  depreMaquinas.push(maquinasEquipos / 20);
+  for (let i = 1; i < 10; i++) {
+    depreMaquinas.push(maquinasEquipos / 10);
+  }
 
-  // Depre.Maquinas = (edificio + mobiliarioOficina) / 10 (constant)
-  const depreMaquinas = Array(10).fill((edificio + mobiliarioOficina) / 10);
+  // Terreno, Construccion, Maquinaria (only in certain years)
+  const terrenoArray = Array(11).fill(0);
+  const construccionArray = Array(11).fill(0);
+  const maquinariaArray = Array(11).fill(0);
+  // Set año0 values from initial investments
+  terrenoArray[0] = -terreno;
+  construccionArray[0] = -edificio;
+  maquinariaArray[0] = -maquinasEquipos;
+  // Set año6 for Maquinaria to same as año0
+  maquinariaArray[6] = maquinariaArray[0];
 
-  // Valor en Libros = terreno / 2 (constant)
-  const valorLibros = Array(10).fill(terreno / 2);
+  // Depre.Const = construcción value / 40 for each year
+  const depreConst = Array(10).fill(edificio / 40);
+
+  // Valor en Libros = (terrenoArray[0] * -1) / 2 (only in year 6)
+  const valorLibros = Array(10).fill(0);
+  valorLibros[5] = (terrenoArray[0] * -1) / 2;
 
   // Utilidad Antes de Impuestos
   const utilidadAntesImpuestos = ingreso.map((ing, i) => {
-    let uai = ing + ventaMaq[i] + costosVariables[i] + costosFijos[i] - depreConst[i] - depreMaquinas[i] - amortizacionAnual;
-    if (i === 5) { // Year 6
-      uai -= valorLibros[i];
-    }
+    let uai = ing + costosVariables[i] + costosFijos[i] - depreConst[i] - depreMaquinas[i];
     return uai;
   });
 
-  // Impuestos = UAI × 0.17
-  const impuestos = utilidadAntesImpuestos.map(u => u * 0.17);
+  // Impuestos = (Utilidad Antes de Impuestos) × 0.17 × -1
+  const impuestos = utilidadAntesImpuestos.map(u => u * 0.17 * -1);
 
   // Utilidad Neta = UAI + Impuestos
   const utilidadNeta = utilidadAntesImpuestos.map((u, i) => u + impuestos[i]);
 
   // Depreciaciones para Flujo
-  const depreConstFlujo = depreConst.map(d => d * -1);
-  const depreMaquinasFlujo = depreMaquinas.map(d => d * -1);
+  const depreConstFlujo = depreConst.map(d => d);
+  const depreMaquinasFlujo = depreMaquinas.map(d => d);
   const valorLibrosFlujo = Array(10).fill(0);
   valorLibrosFlujo[5] = valorLibros[5] * -1; // Year 6
-
-  // Terreno, Construccion, Maquinaria (only in certain years)
-  const terrenoArray = Array(10).fill(0);
-  const construccionArray = Array(10).fill(0);
-  const maquinariaArray = Array(10).fill(0);
-  // Set año0 values from initial investments
-  terrenoArray[0] = -terreno;
-  construccionArray[0] = -edificio;
-  maquinariaArray[0] = -maquinasEquipos;
 
   // Capital de Trabajo
   const capitalTrabajo = [];
   // Year 0: (Costos Variables Year 1 + Costos Fijos Year 1) / 2
   capitalTrabajo.push((costosVariables[0] + costosFijos[0]) / 2);
-  // Years 1-9: (Costos Variables current - Costos Variables next) / 2
+  // Years 1-9: (Costos Variables current - Costos Variables next) * -1 / 2
   for (let i = 0; i < 9; i++) {
-    capitalTrabajo.push((costosVariables[i] - costosVariables[i + 1]) / 2);
+    capitalTrabajo.push(((costosVariables[i] - costosVariables[i + 1]) * -1) / 2);
   }
-  // Year 10: Sum of Capital de Trabajo from Year 0 to Year 9
-  capitalTrabajo.push(capitalTrabajo.reduce((sum, val) => sum + val, 0));
+  // Year 10: Sum of Capital de Trabajo from Year 0 to Year 9 multiplied by -1
+  capitalTrabajo.push(capitalTrabajo.reduce((sum, val) => sum + val, 0) * -1);
 
   // Valor de Recuperación (simplified)
   const valorRecuperacion = Array(10).fill(0);
 
-  // Flujo del Proyecto = sum from Utilidad Neta to Capital de Trabajo
+  // Flujo del Proyecto = Utilidad Neta + Depre.Const (flujo) + Depre.Maquinas (flujo) + Valor en Libros (flujo) + Capital de Trabajo for each year, with Maquinaria added for year 6
   const flujoProyecto = utilidadNeta.map((un, i) => {
-    return un + depreConstFlujo[i] + depreMaquinasFlujo[i] + valorLibrosFlujo[i] + terrenoArray[i] + construccionArray[i] + maquinariaArray[i] + capitalTrabajo[i] + valorRecuperacion[i];
+    let sum = un + depreConstFlujo[i] + depreMaquinasFlujo[i] + valorLibrosFlujo[i] + capitalTrabajo[i + 1];
+    if (i === 5) { // Year 6
+      sum += maquinariaArray[6];
+    }
+    return sum;
   });
+
+  // Calculate Flujo del Proyecto for año0 separately
+  const flujoProyectoAño0 = utilidadNeta[0] + terrenoArray[0] + construccionArray[0] + maquinariaArray[0] + capitalTrabajo[0];
 
   return [
     {
@@ -261,31 +272,31 @@ export const calculateEstadoResultados = (
       id: "er-6",
       detalle: "Depre.Const",
       año0: 0,
-      año1: depreConst[0],
-      año2: depreConst[1],
-      año3: depreConst[2],
-      año4: depreConst[3],
-      año5: depreConst[4],
-      año6: depreConst[5],
-      año7: depreConst[6],
-      año8: depreConst[7],
-      año9: depreConst[8],
-      año10: depreConst[9]
+      año1: -depreConst[0],
+      año2: -depreConst[1],
+      año3: -depreConst[2],
+      año4: -depreConst[3],
+      año5: -depreConst[4],
+      año6: -depreConst[5],
+      año7: -depreConst[6],
+      año8: -depreConst[7],
+      año9: -depreConst[8],
+      año10: -depreConst[9]
     },
-    {
+   {
       id: "er-7",
       detalle: "Depre.Maquinas",
       año0: 0,
-      año1: depreMaquinas[0],
-      año2: depreMaquinas[1],
-      año3: depreMaquinas[2],
-      año4: depreMaquinas[3],
-      año5: depreMaquinas[4],
-      año6: depreMaquinas[5],
-      año7: depreMaquinas[6],
-      año8: depreMaquinas[7],
-      año9: depreMaquinas[8],
-      año10: depreMaquinas[9]
+      año1: -depreMaquinas[0],
+      año2: -depreMaquinas[1],
+      año3: -depreMaquinas[2],
+      año4: -depreMaquinas[3],
+      año5: -depreMaquinas[4],
+      año6: -depreMaquinas[5],
+      año7: -depreMaquinas[6],
+      año8: -depreMaquinas[7],
+      año9: -depreMaquinas[8],
+      año10: -depreMaquinas[9]
     },
     {
       id: "er-8",
@@ -470,7 +481,7 @@ export const calculateEstadoResultados = (
     {
       id: "er-20",
       detalle: "Flujo del Proyecto",
-      año0: 0,
+      año0: flujoProyectoAño0,
       año1: flujoProyecto[0],
       año2: flujoProyecto[1],
       año3: flujoProyecto[2],
@@ -563,6 +574,40 @@ export const calculateRazonesFinancieras = (
   const ventas1 = estadoResultados.find(er => er.detalle === "ingresos por ventas")?.año1 || 0;
   const roi1 = ventas1 !== 0 ? (utilidadNeta1 / ventas1) * 100 : 0;
 
+  // Calculate VAN, TIR, and TRI based on Flujo del Proyecto
+  const flujoProyecto = estadoResultados.find(er => er.detalle === "Flujo del Proyecto");
+  let van = 0;
+  let tir = 0;
+  let tri = 0;
+
+  if (flujoProyecto) {
+    const cashFlows = [
+      flujoProyecto.año0,
+      flujoProyecto.año1,
+      flujoProyecto.año2,
+      flujoProyecto.año3,
+      flujoProyecto.año4,
+      flujoProyecto.año5,
+      flujoProyecto.año6,
+      flujoProyecto.año7,
+      flujoProyecto.año8,
+      flujoProyecto.año9,
+      flujoProyecto.año10
+    ];
+
+    // Calculate VAN with 20% discount rate
+    const discountRate = 0.20;
+    for (let i = 0; i < cashFlows.length; i++) {
+      van += cashFlows[i] / Math.pow(1 + discountRate, i);
+    }
+
+    // Calculate TIR using approximation method
+    tir = calculateTIRApproximation(cashFlows);
+
+    // Calculate TRI (Payback Period)
+    tri = calculateTRI(cashFlows);
+  }
+
   return [
     {
       id: "rf-1",
@@ -576,11 +621,74 @@ export const calculateRazonesFinancieras = (
     {
       id: "rf-2",
       razon: "VAN",
-      año1: flujoEfectivo.find(fe => fe.detalle === "Flujo de Efectivo")?.año1 || 0,
+      año1: van,
+      año2: 0,
+      año3: 0,
+      año4: 0,
+      año5: 0
+    },
+    {
+      id: "rf-3",
+      razon: "TIR",
+      año1: tir * 100, // Convert to percentage
+      año2: 0,
+      año3: 0,
+      año4: 0,
+      año5: 0
+    },
+    {
+      id: "rf-4",
+      razon: "TRI",
+      año1: tri,
       año2: 0,
       año3: 0,
       año4: 0,
       año5: 0
     }
   ];
+};
+
+// Helper function to calculate TIR approximation
+const calculateTIRApproximation = (cashFlows: number[]): number => {
+  const maxIterations = 100;
+  const tolerance = 0.0001;
+  let tir = 0.1; // Initial guess
+
+  for (let iter = 0; iter < maxIterations; iter++) {
+    let npv = 0;
+    let dnpv = 0;
+    for (let i = 0; i < cashFlows.length; i++) {
+      npv += cashFlows[i] / Math.pow(1 + tir, i);
+      if (i > 0) {
+        dnpv -= i * cashFlows[i] / Math.pow(1 + tir, i + 1);
+      }
+    }
+    if (Math.abs(dnpv) < tolerance) break;
+    const newTir = tir - npv / dnpv;
+    if (Math.abs(newTir - tir) < tolerance) {
+      return newTir;
+    }
+    tir = newTir;
+  }
+  return tir;
+};
+
+// Helper function to calculate TRI (Payback Period)
+const calculateTRI = (cashFlows: number[]): number => {
+  let cumulativeCashFlow = 0;
+  const initialInvestment = Math.abs(cashFlows[0]); // Assuming first cash flow is negative (investment)
+
+  for (let i = 1; i < cashFlows.length; i++) {
+    cumulativeCashFlow += cashFlows[i];
+
+    if (cumulativeCashFlow >= initialInvestment) {
+      // If we reach the payback point within this period
+      const remainingAmount = initialInvestment - (cumulativeCashFlow - cashFlows[i]);
+      const fractionOfYear = remainingAmount / cashFlows[i];
+      return i - 1 + fractionOfYear;
+    }
+  }
+
+  // If payback period is beyond the cash flow period, return the last period
+  return cashFlows.length - 1;
 };
